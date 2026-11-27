@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Skyline Run — Flight Game</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { background: #0b0e12; overflow: hidden; }
+  #stage { position: relative; width: 1280px; height: 720px; margin: 0 auto; }
+  #game { display: block; width: 1280px; height: 720px; }
+  .hud {
+    position: absolute; font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+    color: #ffb000; text-shadow: 0 0 8px rgba(255, 176, 0, 0.8), 0 0 2px rgba(255, 176, 0, 0.9);
+    font-size: 20px; font-weight: 700; letter-spacing: 1px; pointer-events: none;
+    background: rgba(8, 12, 16, 0.55); padding: 6px 10px; border-radius: 6px;
+    border: 1px solid rgba(255, 176, 0, 0.35);
+  }
+  #hud-alt { left: 16px; top: 14px; }
+  #hud-spd { left: 16px; top: 56px; }
+  #hud-hdg { left: 16px; top: 98px; }
+  #hud-thr { left: 16px; top: 140px; }
+  #hud-score { right: 16px; top: 14px; color: #39ff6a; text-shadow: 0 0 8px rgba(57, 255, 106, 0.8); border-color: rgba(57, 255, 106, 0.35); }
+  #hud-rings { right: 16px; top: 56px; color: #39ff6a; text-shadow: 0 0 8px rgba(57, 255, 106, 0.8); border-color: rgba(57, 255, 106, 0.35); }
+  #hud-time { right: 16px; top: 98px; color: #7fd4ff; text-shadow: 0 0 8px rgba(127, 212, 255, 0.8); border-color: rgba(127, 212, 255, 0.35); }
+  #hud-msg {
+    left: 50%; top: 180px; transform: translateX(-50%); font-size: 26px; color: #ffe9a8;
+    background: rgba(8, 12, 16, 0.65); border-color: rgba(255, 233, 168, 0.5); white-space: nowrap;
+  }
+  #hud-warn {
+    left: 50%; bottom: 96px; transform: translateX(-50%); font-size: 20px; color: #ff5a4e;
+    text-shadow: 0 0 8px rgba(255, 90, 78, 0.9); background: rgba(40, 8, 8, 0.6);
+    border-color: rgba(255, 90, 78, 0.5); white-space: nowrap;
+  }
+  #hud-help {
+    left: 50%; bottom: 14px; transform: translateX(-50%); font-size: 15px; color: #cfe4f2;
+    text-shadow: none; background: rgba(8, 12, 16, 0.45); border-color: rgba(207, 228, 242, 0.25);
+    white-space: nowrap;
+  }
+  #hud-msg:empty, #hud-warn:empty { display: none; }
+  .overlay {
+    position: absolute; inset: 0; display: none; flex-direction: column; align-items: center;
+    justify-content: center; text-align: center; color: #f2f4f6; pointer-events: none;
+    background: rgba(5, 8, 12, 0.45);
+  }
+  .overlay h1 {
+    font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+    font-size: 58px; letter-spacing: 4px; color: #ffb000;
+    text-shadow: 0 0 24px rgba(255, 176, 0, 0.9), 0 2px 0 rgba(0,0,0,0.6); margin-bottom: 10px;
+  }
+  .overlay p { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 19px; line-height: 1.7; color: #dfe9f2; }
+  .overlay .big { font-size: 26px; color: #39ff6a; font-weight: 700; }
+  .overlay .keys { margin-top: 16px; font-size: 16px; color: #9fc3d8; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1280" height="720"></canvas>
+  <div class="hud" id="hud-alt">ALT 00000 FT</div>
+  <div class="hud" id="hud-spd">SPD 000 KT</div>
+  <div class="hud" id="hud-hdg">HDG 000°</div>
+  <div class="hud" id="hud-thr">THR 0%</div>
+  <div class="hud" id="hud-score">SKOR 0</div>
+  <div class="hud" id="hud-rings">CINCIN 0/6</div>
+  <div class="hud" id="hud-time">WAKTU 0.0</div>
+  <div class="hud" id="hud-msg"></div>
+  <div class="hud" id="hud-warn"></div>
+  <div class="hud" id="hud-help">↑↓ pitch &nbsp; ←→ belok &nbsp; W/S throttle &nbsp; mouse drag &nbsp; P jeda &nbsp; R ulang &nbsp; M suara</div>
+  <div class="overlay" id="overlay-title">
+    <h1>SKYLINE RUN</h1>
+    <p>Terbang dari landasan, tembus 6 cincin emas di atas lembah,<br>sungai, kota kecil, dan pegunungan.</p>
+    <p class="big">TEKAN ENTER UNTUK TERBANG</p>
+    <p class="keys">↑↓ naik / turun &nbsp;·&nbsp; ←→ belok &nbsp;·&nbsp; W / S throttle &nbsp;·&nbsp; jangan sampai menyentuh tanah</p>
+  </div>
+  <div class="overlay" id="overlay-crash">
+    <h1 style="color:#ff5a4e">TERHEMPAS!</h1>
+    <p id="crash-reason">Pesawat menghantam tanah.</p>
+    <p class="big">TEKAN R UNTUK TERBANG LAGI</p>
+  </div>
+  <div class="overlay" id="overlay-win">
+    <h1 style="color:#39ff6a">MISI SELESAI!</h1>
+    <p id="win-score">Skor 0</p>
+    <p id="win-time">Waktu 0.0 dtk — 6/6 cincin</p>
+    <p class="big">TEKAN ENTER UNTUK TERBANG LAGI</p>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
